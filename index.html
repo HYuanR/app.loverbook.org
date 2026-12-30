@@ -11,6 +11,10 @@
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net.cn">
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
   <link rel="dns-prefetch" href="https://unpkg.com">
+    <link rel="icon" type="image/x-icon" href="https://static.loverbook.org/brand/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="https://static.loverbook.org/brand/favicon-32.png">
+  <link rel="icon" type="image/webp" sizes="128x128" href="https://static.loverbook.org/brand/logo.webp">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://static.loverbook.org/brand/apple-touch-icon.png">
   <title>LoverBook - 爱好读书者与探索者</title>
   <meta name="description" content="LoverBook - 爱好读书者与探索者 · 移动端应用即将上线，现可通过移动端网页版浏览阅读与收藏空间。">
   <meta name="keywords" content="LoverBook,爱好读书者,探索者,读书,阅读,书摘,书单,专栏,随笔,阅读笔记,收藏,阅读空间,loverbook.org">
@@ -18,6 +22,7 @@
   <meta name="robots" content="index,follow,max-image-preview:large">
   <link rel="canonical" href="https://app.loverbook.org/">
   <meta property="og:type" content="website">
+  <meta property="og:image" content="https://static.loverbook.org/brand/logo-2x.webp">
   <meta property="og:site_name" content="LoverBook">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:title" content="LoverBook - 爱好读书者与探索者">
@@ -223,6 +228,14 @@
       .lb-btn-ghost { margin-left: 0; margin-top: 10px; }
     }
   </style>
+<style>
+    .lb-brand { display: inline-flex; align-items: center; gap: 8px; }
+    .lb-brand-logo {
+      width: 30px; height: 30px; flex: none; object-fit: contain;
+      max-width: none; vertical-align: middle;
+    }
+    .lb-brand .lb-brand-text { letter-spacing: .14em; }
+</style>
 </head>
 <body>
 <div class="lb-loader" id="lb-loader" aria-hidden="true">
@@ -239,7 +252,7 @@
     <div class="uk-container">
       <nav class="uk-navbar uk-navbar-container uk-navbar-transparent" uk-navbar>
         <div class="uk-navbar-left">
-          <a class="uk-navbar-item lb-brand" href="/">LOVE<span>BOOK</span></a>
+          <a class="uk-navbar-item lb-brand" href="/"><img class="lb-brand-logo" src="https://static.loverbook.org/brand/logo.webp" srcset="https://static.loverbook.org/brand/logo.webp 1x, https://static.loverbook.org/brand/logo-2x.webp 2x" alt="LoverBook Logo" width="30" height="30" onerror="this.onerror=null;this.src='https://static2.loverbook.org/brand/logo.webp'"><span class="lb-brand-text">LOVE<span>BOOK</span></span></a>
         </div>
         <div class="uk-navbar-right">
           <ul class="uk-navbar-nav">
