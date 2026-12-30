@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>LoverBook - 爱好读者与探索者</title>
+  <meta name="description" content="LoverBook - 爱好读者与探索者 · 移动端应用即将上线">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net.cn/npm/uikit@3/dist/css/uikit.min.css" />
+  <script src="https://cdn.jsdelivr.net.cn/npm/uikit@3/dist/js/uikit.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net.cn/npm/uikit@3/dist/js/uikit-icons.min.js" defer></script>
+  <style>
+    :root {
+      --lb-bg: #ffffff;
+      --lb-soft: #f7f8fa;
+      --lb-line: #e9ecf1;
+      --lb-text: #1b1f27;
+      --lb-muted: #6b7280;
+      --lb-accent: #c94f6d;
+    }
+    html, body { margin: 0; background: var(--lb-bg); color: var(--lb-text); }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .lb-nav { background: rgba(255,255,255,.94); border-bottom: 1px solid var(--lb-line); }
+    .lb-brand { font-weight: 800; letter-spacing: .16em; font-size: 16px; }
+    .lb-brand span { color: var(--lb-accent); }
+    .lb-hero { padding: 120px 0 130px; }
+    .lb-kicker { font-size: 12px; letter-spacing: .14em; color: var(--lb-accent); font-weight: 600; margin-bottom: 24px; }
+    .lb-hero h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.2; font-weight: 700; letter-spacing: -.02em; margin: 0 0 20px; }
+    .lb-hero p { color: var(--lb-muted); font-size: 16px; line-height: 1.85; max-width: 520px; margin: 0 0 36px; }
+    .lb-btn {
+      display: inline-block; padding: 12px 26px; border-radius: 6px;
+      font-size: 14px; font-weight: 600; transition: opacity .15s ease, border-color .15s ease;
+    }
+    .lb-btn-primary { background: var(--lb-text); color: #fff; }
+    .lb-btn-primary:hover { color: #fff; opacity: .85; }
+    .lb-btn-ghost { border: 1px solid var(--lb-line); color: var(--lb-text); margin-left: 10px; }
+    .lb-btn-ghost:hover { color: var(--lb-text); border-color: var(--lb-text); }
+    .lb-card {
+      margin-top: 48px; max-width: 460px; padding: 22px 24px;
+      border: 1px solid var(--lb-line); border-radius: 10px; background: var(--lb-soft);
+    }
+    .lb-card h3 { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
+    .lb-card p { font-size: 13px; color: var(--lb-muted); line-height: 1.8; margin: 0; }
+    .lb-footer { border-top: 1px solid var(--lb-line); padding: 28px 0; color: var(--lb-muted); font-size: 13px; }
+    @media (max-width: 640px) {
+      .lb-hero { padding: 76px 0 90px; }
+      .lb-btn-ghost { margin-left: 0; margin-top: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="lb-nav" uk-sticky>
+    <div class="uk-container">
+      <nav class="uk-navbar uk-navbar-container uk-navbar-transparent" uk-navbar>
+        <div class="uk-navbar-left">
+          <a class="uk-navbar-item lb-brand" href="/">LOVE<span>BOOK</span></a>
+        </div>
+        <div class="uk-navbar-right">
+          <ul class="uk-navbar-nav">
+            <li><a href="https://www.loverbook.org/" style="text-transform:none;font-size:14px;">主站</a></li>
+            <li><a href="https://www.loverbook.org/m" style="text-transform:none;font-size:14px;">移动端</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <section class="lb-hero">
+    <div class="uk-container">
+      <div class="lb-kicker">APP.LOVERBOOK.ORG</div>
+      <h1>LoverBook App<br>即将上线</h1>
+      <p>这里是 LoverBook 移动端应用的预留入口，后续将提供 Android / iOS 安装包下载与版本更新。现在可以先通过移动端网页版浏览。</p>
+      <div>
+        <a class="lb-btn lb-btn-primary" href="https://www.loverbook.org/m">打开移动端网页版</a>
+        <a class="lb-btn lb-btn-ghost" href="https://www.loverbook.org/">返回主站</a>
+      </div>
+      <div class="lb-card">
+        <h3>占位页面</h3>
+        <p>应用打包与分发通道筹备中，本域名已完成解析与 HTTPS 配置，上线后无需更换地址。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="lb-footer">
+    <div class="uk-container uk-flex uk-flex-between uk-flex-wrap uk-flex-middle">
+      <div>© 2026 LOVERBOOK · app.loverbook.org</div>
+      <div>Made with UIkit</div>
+    </div>
+  </footer>
+</body>
+</html>
