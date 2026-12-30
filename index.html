@@ -6,6 +6,11 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://static.loverbook.org" crossorigin>
+  <link rel="preconnect" href="https://static2.loverbook.org" crossorigin>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net.cn">
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+  <link rel="dns-prefetch" href="https://unpkg.com">
   <title>LoverBook - 爱好读书者与探索者</title>
   <meta name="description" content="LoverBook - 爱好读书者与探索者 · 移动端应用即将上线，现可通过移动端网页版浏览阅读与收藏空间。">
   <meta name="keywords" content="LoverBook,爱好读书者,探索者,读书,阅读,书摘,书单,专栏,随笔,阅读笔记,收藏,阅读空间,loverbook.org">
@@ -26,96 +31,149 @@
   </script>
   <script>
   (function () {
-    var NODES = ['https://static.loverbook.org', 'https://static2.loverbook.org'];
-    var CACHE_KEY = 'lb_static_best', CACHE_TTL = 300000;
-    var state = { nodes: NODES, best: null, retries: 2, timeout: 2500 };
+    var PROVIDERS = [
+      { id: 'static',      base: 'https://static.loverbook.org',                 self: true,  probe: '/ping.txt',        css: '/uikit/uikit.min.css', js: ['/uikit/uikit.min.js', '/uikit/uikit-icons.min.js'] },
+      { id: 'static2',     base: 'https://static2.loverbook.org',                self: true,  probe: '/ping.txt',        css: '/uikit/uikit.min.css', js: ['/uikit/uikit.min.js', '/uikit/uikit-icons.min.js'] },
+      { id: 'jsdelivr-cn', base: 'https://cdn.jsdelivr.net.cn/npm/uikit@3/dist', self: false, probe: '/css/uikit.min.css', css: '/css/uikit.min.css', js: ['/js/uikit.min.js', '/js/uikit-icons.min.js'] },
+      { id: 'jsdelivr',    base: 'https://cdn.jsdelivr.net/npm/uikit@3/dist',    self: false, probe: '/css/uikit.min.css', css: '/css/uikit.min.css', js: ['/js/uikit.min.js', '/js/uikit-icons.min.js'] },
+      { id: 'unpkg',       base: 'https://unpkg.com/uikit@3/dist',               self: false, probe: '/css/uikit.min.css', css: '/css/uikit.min.css', js: ['/js/uikit.min.js', '/js/uikit-icons.min.js'] }
+    ];
+    var CACHE_KEY = 'lb_cdn_best', CACHE_TTL = 300000;
+    var state = { providers: PROVIDERS, winner: null, rank: [], retries: 2, timeout: 1800, loaded: false };
     function cacheGet() {
       try {
         var v = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-        if (v && v.url && Date.now() - v.at < CACHE_TTL) return v.url;
+        if (v && v.id && Date.now() - v.at < CACHE_TTL) return v.id;
       } catch (e) {}
       return null;
     }
-    function cacheSet(url) {
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ url: url, at: Date.now() })); } catch (e) {}
+    function cacheSet(id) {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ id: id, at: Date.now() })); } catch (e) {}
     }
-    function ordered(list) {
-      var cached = cacheGet();
-      return cached ? [cached].concat(list.filter(function (u) { return u !== cached; })) : list.slice();
+    function themeNode() { return document.getElementById('lb-theme'); }
+    function insertBeforeTheme(el) {
+      var theme = themeNode();
+      if (theme && theme.parentNode) theme.parentNode.insertBefore(el, theme);
+      else document.head.appendChild(el);
     }
-    function probe(base) {
+    function probe(p) {
       return new Promise(function (resolve) {
-        var t0 = performance.now(), done = false;
+        var t0 = performance.now(), done = false, timer = null;
+        var ctl = 'AbortController' in window ? new AbortController() : null;
         var finish = function (ok) {
           if (done) return;
           done = true;
-          resolve({ url: base, rtt: Math.round(performance.now() - t0), ok: ok });
+          if (timer) clearTimeout(timer);
+          resolve({ provider: p, ok: ok, rtt: Math.round(performance.now() - t0) });
         };
+        timer = setTimeout(function () { if (ctl) ctl.abort(); finish(false); }, state.timeout);
+        var url = p.base + p.probe + (p.self ? '?t=' + Date.now() : '');
         try {
-          var ctl = new AbortController();
-          var timer = setTimeout(function () { ctl.abort(); finish(false); }, state.timeout);
-          fetch(base + '/ping.txt?t=' + Date.now(), { cache: 'no-store', mode: 'cors', signal: ctl.signal })
-            .then(function (r) { clearTimeout(timer); finish(r.ok); })
-            .catch(function () { clearTimeout(timer); finish(false); });
+          fetch(url, { cache: p.self ? 'no-store' : 'default', mode: 'cors', signal: ctl ? ctl.signal : undefined })
+            .then(function (r) { finish(r.ok); })
+            .catch(function () { finish(false); });
         } catch (e) { finish(false); }
       });
     }
-    function loadOne(base, path, kind) {
+    function loadOne(p, path, kind) {
       return new Promise(function (resolve, reject) {
-        var el;
-        if (kind === 'css') {
-          el = document.createElement('link');
-          el.rel = 'stylesheet';
-        } else {
-          el = document.createElement('script');
-          el.async = false;
-        }
-        el.href = kind === 'css' ? base + path : undefined;
-        if (kind !== 'css') el.src = base + path;
-        el.onload = function () { cacheSet(base); state.best = base; resolve(base); };
-        el.onerror = function () { if (el.parentNode) el.parentNode.removeChild(el); reject(new Error('failed: ' + base + path)); };
-        document.head.appendChild(el);
+        var el = kind === 'css' ? document.createElement('link') : document.createElement('script');
+        if (kind === 'css') { el.rel = 'stylesheet'; el.href = p.base + path; }
+        else { el.async = false; el.src = p.base + path; }
+        el.onload = function () { resolve(p); };
+        el.onerror = function () { if (el.parentNode) el.parentNode.removeChild(el); reject(new Error('fail ' + p.id + path)); };
+        insertBeforeTheme(el);
       });
     }
-    function loadAsset(list, path, kind, attempt) {
-      var order = ordered(list), i = 0;
-      function next() {
-        if (i >= order.length) {
-          if (attempt < state.retries) {
-            attempt++;
-            i = 0;
-            return setTimeout(next, 250 * attempt);
-          }
-          return Promise.reject(new Error('asset unavailable: ' + path));
-        }
-        return loadOne(order[i++], path, kind).then(function (base) { return base; }, next);
+    function candidates() {
+      var list = [], cached = cacheGet();
+      if (cached) {
+        var hit = PROVIDERS.filter(function (p) { return p.id === cached; })[0];
+        if (hit) list.push(hit);
       }
-      return next();
+      state.rank.forEach(function (p) { if (list.indexOf(p) < 0) list.push(p); });
+      PROVIDERS.forEach(function (p) { if (list.indexOf(p) < 0) list.push(p); });
+      return list;
     }
-    var done = false;
+    function loadAsset(first, path, kind, attempt) {
+      var list = [first].concat(candidates().filter(function (p) { return p !== first; })), i = 0;
+      return new Promise(function (resolve, reject) {
+        function next() {
+          if (i >= list.length) {
+            if (attempt < state.retries) { attempt++; i = 0; return setTimeout(next, 180 * attempt); }
+            return reject(new Error('asset unavailable: ' + path));
+          }
+          var p = list[i++];
+          loadOne(p, path, kind).then(function (used) {
+            if (used.self || !cacheGet()) cacheSet(used.id);
+            resolve(used);
+          }, next);
+        }
+        next();
+      });
+    }
+    function setIcons(p) {
+      if (!p || !p.self) return;
+      document.querySelectorAll('img[data-lb-icon]').forEach(function (img) {
+        var name = img.getAttribute('data-lb-icon');
+        img.src = p.base + '/icons/' + name + '.png';
+        img.srcset = p.base + '/icons/' + name + '-2x.png 2x';
+      });
+    }
+    var settled = false;
     function finish() {
-      if (done) return;
-      done = true;
+      if (settled) return;
+      settled = true;
+      state.loaded = true;
       document.documentElement.classList.add('lb-assets-ready');
       window.dispatchEvent(new Event('lb:assets-ready'));
     }
-    var guard = setTimeout(finish, 4000);
-    function boot() {
-      Promise.all(NODES.map(probe)).then(function (results) {
-        var ok = results.filter(function (r) { return r.ok; }).sort(function (a, b) { return a.rtt - b.rtt; });
-        return ok.length ? ok.map(function (r) { return r.url; }) : ordered(NODES);
-      }).catch(function () { return ordered(NODES); }).then(function (ranked) {
-        state.best = ranked[0];
-        return loadAsset(ranked, '/uikit/uikit.min.css', 'css', 0)
-          .then(function () { return loadAsset(ranked, '/uikit/uikit.min.js', 'js', 0); })
-          .then(function () { return loadAsset(ranked, '/uikit/uikit-icons.min.js', 'js', 0); });
-      }).then(finish, finish);
+    function dismissLoader() {
+      var loader = document.getElementById('lb-loader');
+      if (loader) loader.classList.add('off');
+      setTimeout(function () { if (loader && loader.parentNode) loader.parentNode.removeChild(loader); }, 450);
     }
-    window.LoverBookAssets = { nodes: NODES, state: state, probe: probe, best: function () { return state.best; }, retry: boot };
+    window.addEventListener('lb:assets-ready', dismissLoader);
+    setTimeout(finish, 1800);
+    setTimeout(dismissLoader, 1500);
+
+    var started = false;
+    function startAssets(winner) {
+      if (started) return;
+      started = true;
+      state.winner = winner;
+      cacheSet(winner.id);
+      loadAsset(winner, winner.css, 'css', 0).then(function (used) {
+        return loadAsset(used, used.js[0], 'js', 0)
+          .then(function (usedJs) {
+            finish();
+            setIcons(usedJs.self ? usedJs : (PROVIDERS.filter(function (p) { return p.self; })[0]));
+            return loadAsset(usedJs, usedJs.js[1], 'js', 0);
+          });
+      }).catch(function () {
+        finish();
+        setIcons(PROVIDERS[0]);
+      });
+    }
+    function boot() {
+      PROVIDERS.map(probe).forEach(function (pr) {
+        pr.then(function (r) {
+          if (!r.ok) return;
+          state.rank.push(r.provider);
+          if (!started) startAssets(r.provider);
+          else if (r.provider.self && state.winner && !state.winner.self) setIcons(r.provider);
+        });
+      });
+      setTimeout(function () { if (!started) startAssets(candidates()[0]); }, 1200);
+    }
+    window.LoverBookAssets = {
+      providers: PROVIDERS, state: state, probe: probe,
+      best: function () { return state.winner && state.winner.id; }, retry: boot
+    };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   })();
   </script>
-  <style>
+  <style id="lb-theme">
     :root {
       --lb-bg: #ffffff;
       --lb-soft: #f7f8fa;
@@ -126,7 +184,6 @@
     }
     html, body { margin: 0; background: var(--lb-bg); color: var(--lb-text); }
     body { opacity: .001; transition: opacity .5s ease; }
-    html.lb-assets-ready body { opacity: 1; }
     @keyframes lbRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
     html.lb-assets-ready .lb-anim { animation: lbRise .65s cubic-bezier(.22,.8,.28,1) both; }
     html.lb-assets-ready .lb-anim-1 { animation-delay: .05s; }
@@ -168,6 +225,16 @@
   </style>
 </head>
 <body>
+<div class="lb-loader" id="lb-loader" aria-hidden="true">
+  <div class="lb-loader-inner">
+    <div class="lb-loader-mark"><span class="lb-loader-ring"></span><span class="lb-loader-book">B</span></div>
+    <div class="lb-loader-title">Lover<span>Book</span></div>
+    <div class="lb-loader-sub">正在打开你的阅读空间…</div>
+    <div class="lb-loader-bar"><i></i></div>
+    <div class="lb-loader-dots"><b></b><b></b><b></b></div>
+  </div>
+</div>
+
   <div class="lb-nav" uk-sticky>
     <div class="uk-container">
       <nav class="uk-navbar uk-navbar-container uk-navbar-transparent" uk-navbar>
