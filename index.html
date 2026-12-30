@@ -8,9 +8,97 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>LoverBook - 爱好读者与探索者</title>
   <meta name="description" content="LoverBook - 爱好读者与探索者 · 移动端应用即将上线">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net.cn/npm/uikit@3/dist/css/uikit.min.css" />
-  <script src="https://cdn.jsdelivr.net.cn/npm/uikit@3/dist/js/uikit.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net.cn/npm/uikit@3/dist/js/uikit-icons.min.js" defer></script>
+  <script>
+  (function () {
+    var NODES = ['https://static.loverbook.org', 'https://static2.loverbook.org'];
+    var CACHE_KEY = 'lb_static_best', CACHE_TTL = 300000;
+    var state = { nodes: NODES, best: null, retries: 2, timeout: 2500 };
+    function cacheGet() {
+      try {
+        var v = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (v && v.url && Date.now() - v.at < CACHE_TTL) return v.url;
+      } catch (e) {}
+      return null;
+    }
+    function cacheSet(url) {
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ url: url, at: Date.now() })); } catch (e) {}
+    }
+    function ordered(list) {
+      var cached = cacheGet();
+      return cached ? [cached].concat(list.filter(function (u) { return u !== cached; })) : list.slice();
+    }
+    function probe(base) {
+      return new Promise(function (resolve) {
+        var t0 = performance.now(), done = false;
+        var finish = function (ok) {
+          if (done) return;
+          done = true;
+          resolve({ url: base, rtt: Math.round(performance.now() - t0), ok: ok });
+        };
+        try {
+          var ctl = new AbortController();
+          var timer = setTimeout(function () { ctl.abort(); finish(false); }, state.timeout);
+          fetch(base + '/ping.txt?t=' + Date.now(), { cache: 'no-store', mode: 'cors', signal: ctl.signal })
+            .then(function (r) { clearTimeout(timer); finish(r.ok); })
+            .catch(function () { clearTimeout(timer); finish(false); });
+        } catch (e) { finish(false); }
+      });
+    }
+    function loadOne(base, path, kind) {
+      return new Promise(function (resolve, reject) {
+        var el;
+        if (kind === 'css') {
+          el = document.createElement('link');
+          el.rel = 'stylesheet';
+        } else {
+          el = document.createElement('script');
+          el.async = false;
+        }
+        el.href = kind === 'css' ? base + path : undefined;
+        if (kind !== 'css') el.src = base + path;
+        el.onload = function () { cacheSet(base); state.best = base; resolve(base); };
+        el.onerror = function () { if (el.parentNode) el.parentNode.removeChild(el); reject(new Error('failed: ' + base + path)); };
+        document.head.appendChild(el);
+      });
+    }
+    function loadAsset(list, path, kind, attempt) {
+      var order = ordered(list), i = 0;
+      function next() {
+        if (i >= order.length) {
+          if (attempt < state.retries) {
+            attempt++;
+            i = 0;
+            return setTimeout(next, 250 * attempt);
+          }
+          return Promise.reject(new Error('asset unavailable: ' + path));
+        }
+        return loadOne(order[i++], path, kind).then(function (base) { return base; }, next);
+      }
+      return next();
+    }
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      document.documentElement.classList.add('lb-assets-ready');
+      window.dispatchEvent(new Event('lb:assets-ready'));
+    }
+    var guard = setTimeout(finish, 4000);
+    function boot() {
+      Promise.all(NODES.map(probe)).then(function (results) {
+        var ok = results.filter(function (r) { return r.ok; }).sort(function (a, b) { return a.rtt - b.rtt; });
+        return ok.length ? ok.map(function (r) { return r.url; }) : ordered(NODES);
+      }).catch(function () { return ordered(NODES); }).then(function (ranked) {
+        state.best = ranked[0];
+        return loadAsset(ranked, '/uikit/uikit.min.css', 'css', 0)
+          .then(function () { return loadAsset(ranked, '/uikit/uikit.min.js', 'js', 0); })
+          .then(function () { return loadAsset(ranked, '/uikit/uikit-icons.min.js', 'js', 0); });
+      }).then(finish, finish);
+    }
+    window.LoverBookAssets = { nodes: NODES, state: state, probe: probe, best: function () { return state.best; }, retry: boot };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  })();
+  </script>
   <style>
     :root {
       --lb-bg: #ffffff;
@@ -18,9 +106,18 @@
       --lb-line: #e9ecf1;
       --lb-text: #1b1f27;
       --lb-muted: #6b7280;
-      --lb-accent: #c94f6d;
+      --lb-accent: #2f5bea;
     }
     html, body { margin: 0; background: var(--lb-bg); color: var(--lb-text); }
+    body { opacity: .001; transition: opacity .5s ease; }
+    html.lb-assets-ready body { opacity: 1; }
+    @keyframes lbRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    html.lb-assets-ready .lb-anim { animation: lbRise .65s cubic-bezier(.22,.8,.28,1) both; }
+    html.lb-assets-ready .lb-anim-1 { animation-delay: .05s; }
+    html.lb-assets-ready .lb-anim-2 { animation-delay: .13s; }
+    html.lb-assets-ready .lb-anim-3 { animation-delay: .21s; }
+    html.lb-assets-ready .lb-anim-4 { animation-delay: .29s; }
+    @media (prefers-reduced-motion: reduce) { body { transition: none; } html.lb-assets-ready .lb-anim { animation: none; } }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       -webkit-font-smoothing: antialiased;
@@ -73,14 +170,14 @@
 
   <section class="lb-hero">
     <div class="uk-container">
-      <div class="lb-kicker">APP.LOVERBOOK.ORG</div>
-      <h1>LoverBook App<br>即将上线</h1>
-      <p>这里是 LoverBook 移动端应用的预留入口，后续将提供 Android / iOS 安装包下载与版本更新。现在可以先通过移动端网页版浏览。</p>
-      <div>
+      <div class="lb-kicker lb-anim lb-anim-1">APP.LOVERBOOK.ORG</div>
+      <h1 class="lb-anim lb-anim-2">LoverBook App<br>即将上线</h1>
+      <p class="lb-anim lb-anim-3">这里是 LoverBook 移动端应用的预留入口，后续将提供 Android / iOS 安装包下载与版本更新。现在可以先通过移动端网页版浏览。</p>
+      <div class="lb-anim lb-anim-4">
         <a class="lb-btn lb-btn-primary" href="https://www.loverbook.org/m">打开移动端网页版</a>
         <a class="lb-btn lb-btn-ghost" href="https://www.loverbook.org/">返回主站</a>
       </div>
-      <div class="lb-card">
+      <div class="lb-card lb-anim lb-anim-4">
         <h3>占位页面</h3>
         <p>应用打包与分发通道筹备中，本域名已完成解析与 HTTPS 配置，上线后无需更换地址。</p>
       </div>
